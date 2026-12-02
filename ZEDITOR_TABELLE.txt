@@ -1,0 +1,90 @@
+*&---------------------------------------------------------------------*
+*& Report ZEDITOR_TABELLE
+*&---------------------------------------------------------------------*
+*&
+*&---------------------------------------------------------------------*
+REPORT zeditor_tabelle.
+* Per la tabella dinamica
+DATA: i_content   TYPE REF TO data,
+      i_fcat      TYPE lvc_t_fcat,
+      gt_table_in TYPE REF TO data, " tabella iniziale per verificare il cambio dati.
+      gt_table    TYPE REF TO data.
+
+FIELD-SYMBOLS: <ptab_i> TYPE table, "tab iniziale
+               <ptab>   TYPE table,
+               <pwa>    TYPE any,
+               <field>  TYPE any.
+DATA: pwa TYPE REF TO data.
+DATA: gv_table TYPE  dd02l-tabname.
+DATA: gr_grid TYPE REF TO cl_gui_alv_grid,
+      gr_cont TYPE REF TO cl_gui_custom_container,
+      gs_layo TYPE lvc_s_layo.
+
+DATA: it_fieldcat TYPE lvc_t_fcat,
+      wa_fieldcat TYPE lvc_s_fcat,
+      wa_layout   TYPE slis_layout_alv.
+DATA: gs_toolbar TYPE stb_button.
+
+DATA: ok_code TYPE sy-ucomm.
+CLASS lcl_control_alv DEFINITION DEFERRED.
+DATA: g_control_alv TYPE REF TO lcl_control_alv.
+DATA :  lx_is_stable     TYPE lvc_s_stbl.
+
+CONSTANTS: c_ricap TYPE string VALUE 'ZRICAP',
+           c_x     TYPE char1 VALUE 'X'.
+lx_is_stable-row = c_x.
+lx_is_stable-col = c_x.
+
+INCLUDE  zeditor_tabelle_class.
+INCLUDE  zeditor_tabelle_form.
+INCLUDE  zeditor_tabelle_pbo.
+INCLUDE  zeditor_tabelle_pai.
+
+START-OF-SELECTION.
+
+  gv_table = c_ricap.
+  CALL FUNCTION 'LVC_FIELDCATALOG_MERGE'
+    EXPORTING
+*     I_BUFFER_ACTIVE  =
+      i_structure_name = gv_table
+*     I_CLIENT_NEVER_DISPLAY       = 'X'
+*     I_BYPASSING_BUFFER           =
+*     I_INTERNAL_TABNAME           =
+    CHANGING
+      ct_fieldcat      = i_fcat
+* EXCEPTIONS
+*     INCONSISTENT_INTERFACE       = 1
+*     PROGRAM_ERROR    = 2
+*     OTHERS           = 3
+    .
+  IF sy-subrc = 0.
+    LOOP AT i_fcat  ASSIGNING FIELD-SYMBOL(<fcat>).
+*      IF <fcat>-key <> 'X'.
+        <fcat>-edit = 'X'.
+*      ENDIF.
+    ENDLOOP.
+
+  ENDIF.
+
+  CREATE DATA gt_table TYPE STANDARD TABLE OF (gv_table).
+  CREATE DATA gt_table_in TYPE STANDARD TABLE OF (gv_table).
+  ASSIGN gt_table->* TO <ptab>.
+  ASSIGN gt_table_in->* TO <ptab_i>.
+  CREATE DATA pwa LIKE LINE OF <ptab>.
+  ASSIGN pwa->* TO <pwa>.
+
+  SELECT *
+    FROM (gv_table)
+    INTO TABLE <ptab>.
+  <ptab_i> = <ptab>.
+
+
+
+
+  CALL SCREEN 100.
+
+
+
+
+
+*  CALL SCREEN 100.

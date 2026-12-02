@@ -1,0 +1,188 @@
+*&---------------------------------------------------------------------*
+*&  Include           ZEDITOR_TABELLE_FORM
+*&---------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*&      Form  PREPARE_GRID
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*
+*----------------------------------------------------------------------*
+FORM prepare_grid TABLES gt_fcat TYPE lvc_t_fcat
+                   USING grid TYPE REF TO cl_gui_alv_grid
+                         cont TYPE REF TO cl_gui_custom_container
+                         name TYPE char15
+                         layo TYPE lvc_s_layo
+                         data TYPE STANDARD TABLE
+                         name_alv TYPE char50
+                         .
+
+
+  layo-cwidth_opt = 'X'.
+  layo-zebra      = 'X'.
+  layo-sel_mode =  'B'.
+  layo-no_merging = 'X'.
+
+  layo-grid_title = name_alv.
+
+  IF cont IS INITIAL.
+*==   create container
+    CREATE OBJECT cont
+      EXPORTING
+        container_name = name.
+  ENDIF.
+
+  IF grid IS INITIAL.
+*== create grid
+    CREATE OBJECT grid
+      EXPORTING
+        i_parent = cont.
+
+
+
+*== set  grid
+    CALL METHOD grid->set_table_for_first_display
+      EXPORTING
+*       i_save          = 'A'
+        is_layout       = layo
+      CHANGING
+        it_outtab       = data[]
+        it_fieldcatalog = gt_fcat[].
+*    CREATE OBJECT g_control_alv.
+*    SET HANDLER :
+*     g_control_alv->handle_data_changed FOR grid.
+****triggera meglio il datachange
+* CALL METHOD grid->register_edit_event( cl_gui_alv_grid=>mc_evt_enter )
+*.
+*    CALL METHOD grid->register_edit_event
+*      EXPORTING
+*        i_event_id = cl_gui_alv_grid=>mc_evt_modified
+*      EXCEPTIONS
+*         error      = 1
+*         OTHERS     = 2.
+
+  ELSE.
+*== refresh
+    CALL METHOD grid->refresh_table_display
+*     EXPORTING
+*       is_stable      = gv_stbl
+*       i_soft_refresh = 'X'
+*    EXCEPTIONS
+*      finished       = 1
+*      OTHERS         = 2 .
+      .
+  ENDIF.
+
+ENDFORM.                    " prepare_grid
+*&---------------------------------------------------------------------*
+*&      Form  TOOLBAR_INIT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->P_E_OBJECT  text
+*----------------------------------------------------------------------*
+FORM toolbar_init USING    p_e_object TYPE REF TO
+                             cl_alv_event_toolbar_set.
+
+  DELETE p_e_object->mt_toolbar WHERE function EQ '&LOCAL&APPEND'
+                                 "OR function EQ '&LOCAL&INSERT_ROW'
+                                 "OR function EQ '&LOCAL&DELETE_ROW'
+                                 OR function EQ '&LOCAL&COPY_ROW'
+                                 OR function EQ '&PRINT_BACK'
+                                 OR function EQ '&MB_VIEW'
+                                 OR function EQ '&GRAPH'
+                                 OR function EQ '&INFO'
+                                 OR function EQ '&LOCAL&CUT'
+                                 OR function EQ '&LOCAL&PASTE'
+                                 OR function EQ '&LOCAL&UNDO'
+                                 OR function EQ '&LOCAL&COPY'
+                                 OR function EQ '&CHECK'.
+  CLEAR gs_toolbar.
+  MOVE 'CANCELLA' TO gs_toolbar-function.
+  MOVE icon_delete_row TO gs_toolbar-icon.
+  MOVE 'Elimina riga'(200) TO gs_toolbar-quickinfo.
+  MOVE 'ELIMINA RIGA'(200) TO gs_toolbar-text.
+  MOVE space TO gs_toolbar-disabled.
+  APPEND gs_toolbar TO p_e_object->mt_toolbar.
+
+  CLEAR gs_toolbar.
+  MOVE 'INSERISCI' TO gs_toolbar-function.
+  MOVE icon_insert_row TO gs_toolbar-icon.
+  MOVE 'Inserisci riga'(200) TO gs_toolbar-quickinfo.
+  MOVE 'INSERISCI RIGA'(200) TO gs_toolbar-text.
+  MOVE space TO gs_toolbar-disabled.
+  APPEND gs_toolbar TO p_e_object->mt_toolbar.
+
+
+ENDFORM.                    " toolbar_init
+*&---------------------------------------------------------------------*
+*&      Form  USER_BUTTON
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->P_E_UCOMM  text
+*----------------------------------------------------------------------*
+FORM user_button  USING    p_e_ucomm TYPE sy-ucomm.
+
+  DATA: i_row   TYPE LVC_T_ROW,
+        wa_row TYPE	LVC_s_ROW,
+        l_count type i.
+  CASE p_e_ucomm.
+
+    WHEN 'CANCELLA'.
+      CLEAR i_row.
+      CLEAR wa_row.
+
+      CALL METHOD gr_grid->get_selected_rows
+              IMPORTING
+              et_index_rows = i_row.
+      LOOP AT i_row INTO wa_row.
+        DELETE <ptab> INDEX  wa_row-index.
+      ENDLOOP.
+      CLEAR i_row.
+      CLEAR wa_row.
+
+      CALL METHOD gr_grid->refresh_table_display
+        EXPORTING
+          is_stable = lx_is_stable.
+    WHEN 'INSERISCI'.
+      clear l_count.
+      l_count = lines( <ptab> ).
+      clear <pwa>.
+     append <pwa> to <ptab>.
+
+      CALL METHOD gr_grid->refresh_table_display
+        EXPORTING
+          is_stable = lx_is_stable.
+
+  ENDCASE.
+
+
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*&      Form  CHANGE_DATA
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->P_ER_DATA_CHANGED  text
+*----------------------------------------------------------------------*
+FORM change_data USING    er_data_changed TYPE REF TO
+                       cl_alv_changed_data_protocol.
+  FIELD-SYMBOLS:
+      <fs_line> TYPE lvc_s_modi.
+
+
+  LOOP AT er_data_changed->mt_good_cells ASSIGNING <fs_line>.
+    READ TABLE <ptab> INTO <pwa> INDEX <fs_line>-row_id.
+    IF sy-subrc = 0.
+      ASSIGN COMPONENT <fs_line>-fieldname OF STRUCTURE <pwa> TO
+<field>.
+      IF sy-subrc EQ 0.
+        <field> = <fs_line>-value.
+        MODIFY <ptab> FROM <pwa> INDEX <fs_line>-row_id.
+      ENDIF.
+    ENDIF.
+
+  ENDLOOP.
+ENDFORM.
