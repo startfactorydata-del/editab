@@ -25,13 +25,19 @@ DATA: it_fieldcat TYPE lvc_t_fcat,
       wa_layout   TYPE slis_layout_alv.
 DATA: gs_toolbar TYPE stb_button.
 
+** stile per riga.
+DATA: gt_celltab_key TYPE lvc_t_styl,
+      ls_styl        TYPE lvc_s_styl.
+
+
 DATA: ok_code TYPE sy-ucomm.
 CLASS lcl_control_alv DEFINITION DEFERRED.
 DATA: g_control_alv TYPE REF TO lcl_control_alv.
 DATA :  lx_is_stable     TYPE lvc_s_stbl.
 
-CONSTANTS: c_ricap TYPE string VALUE 'ZRICAP',
-           c_x     TYPE char1 VALUE 'X'.
+CONSTANTS: c_ricap   TYPE string VALUE 'ZRICAP',
+           c_x       TYPE char1 VALUE 'X',
+           c_celltab TYPE lvc_fname VALUE 'CELLTAB'. " aggiungo il campo di stile per riga per l'alv
 lx_is_stable-row = c_x.
 lx_is_stable-col = c_x.
 
@@ -58,15 +64,45 @@ START-OF-SELECTION.
 *     OTHERS           = 3
     .
   IF sy-subrc = 0.
-    LOOP AT i_fcat  ASSIGNING FIELD-SYMBOL(<fcat>).
+*    CLEAR gt_celltab_key.
+*    LOOP AT i_fcat  ASSIGNING FIELD-SYMBOL(<fcat>).
 *      IF <fcat>-key <> 'X'.
-        <fcat>-edit = 'X'.
+*        <fcat>-edit = 'X'.
 *      ENDIF.
-    ENDLOOP.
-
+*
+*      CLEAR ls_styl.
+*      ls_styl-fieldname = <fcat>-fieldname.
+*      ls_styl-style     = cl_gui_alv_grid=>mc_style_disabled.
+*      INSERT ls_styl INTO TABLE gt_celltab_key.
+*    ENDLOOP.
+  CLEAR gt_celltab_key.
+  LOOP AT i_fcat ASSIGNING FIELD-SYMBOL(<fcat>) WHERE key = 'X'.
+    CLEAR ls_styl.
+    ls_styl-fieldname = <fcat>-fieldname.
+    ls_styl-style     = cl_gui_alv_grid=>mc_style_disabled.
+    INSERT ls_styl INTO TABLE gt_celltab_key.
+  ENDLOOP.
   ENDIF.
 
-  CREATE DATA gt_table TYPE STANDARD TABLE OF (gv_table).
+  DATA: lo_struct_tab TYPE REF TO cl_abap_structdescr,
+        lo_tab_ws     TYPE REF TO cl_abap_tabledescr, " tabella originale più il campo style
+        lt_comp       TYPE cl_abap_structdescr=>component_table,
+        ls_comp       TYPE cl_abap_structdescr=>component.
+
+* prendo la struttura della tabella
+  lo_struct_tab ?= cl_abap_typedescr=>describe_by_name( gv_table ).
+  lt_comp = lo_struct_tab->get_components( ).
+* aggiungo il campo dello stile per poter editare quando aggiungo riga
+  CLEAR ls_comp.
+  ls_comp-name = c_celltab.
+  ls_comp-type ?= cl_abap_typedescr=>describe_by_name( 'LVC_T_STYL' ).
+  APPEND ls_comp TO lt_comp.
+  CLEAR lo_struct_tab.
+  lo_struct_tab = cl_abap_structdescr=>create( lt_comp ).
+  lo_tab_ws = cl_abap_tabledescr=>create( p_line_type = lo_struct_tab ).
+
+*  CREATE DATA gt_table TYPE STANDARD TABLE OF (gv_table).
+  CREATE DATA gt_table TYPE  HANDLE lo_tab_ws.
   CREATE DATA gt_table_in TYPE STANDARD TABLE OF (gv_table).
   ASSIGN gt_table->* TO <ptab>.
   ASSIGN gt_table_in->* TO <ptab_i>.
@@ -75,11 +111,16 @@ START-OF-SELECTION.
 
   SELECT *
     FROM (gv_table)
-    INTO TABLE <ptab>.
-  <ptab_i> = <ptab>.
+    INTO TABLE <ptab_i>.
 
-
-
+  MOVE-CORRESPONDING <ptab_i> TO <ptab>.
+**   aggiungo lo stile alle celle
+  LOOP AT <ptab> ASSIGNING <pwa>.
+    ASSIGN COMPONENT c_celltab OF STRUCTURE <pwa> TO <field>.
+    IF sy-subrc = 0.
+      <field> = gt_celltab_key.
+    ENDIF.
+  ENDLOOP.
 
   CALL SCREEN 100.
 

@@ -22,6 +22,7 @@ FORM prepare_grid TABLES gt_fcat TYPE lvc_t_fcat
   layo-zebra      = 'X'.
   layo-sel_mode =  'B'.
   layo-no_merging = 'X'.
+  layo-stylefname = c_celltab."applico il layout per riga
 
   layo-grid_title = name_alv.
 
@@ -97,21 +98,21 @@ FORM toolbar_init USING    p_e_object TYPE REF TO
                                  OR function EQ '&LOCAL&UNDO'
                                  OR function EQ '&LOCAL&COPY'
                                  OR function EQ '&CHECK'.
-  CLEAR gs_toolbar.
-  MOVE 'CANCELLA' TO gs_toolbar-function.
-  MOVE icon_delete_row TO gs_toolbar-icon.
-  MOVE 'Elimina riga'(200) TO gs_toolbar-quickinfo.
-  MOVE 'ELIMINA RIGA'(200) TO gs_toolbar-text.
-  MOVE space TO gs_toolbar-disabled.
-  APPEND gs_toolbar TO p_e_object->mt_toolbar.
-
-  CLEAR gs_toolbar.
-  MOVE 'INSERISCI' TO gs_toolbar-function.
-  MOVE icon_insert_row TO gs_toolbar-icon.
-  MOVE 'Inserisci riga'(200) TO gs_toolbar-quickinfo.
-  MOVE 'INSERISCI RIGA'(200) TO gs_toolbar-text.
-  MOVE space TO gs_toolbar-disabled.
-  APPEND gs_toolbar TO p_e_object->mt_toolbar.
+*  CLEAR gs_toolbar.
+*  MOVE 'CANCELLA' TO gs_toolbar-function.
+*  MOVE icon_delete_row TO gs_toolbar-icon.
+*  MOVE 'Elimina riga'(200) TO gs_toolbar-quickinfo.
+*  MOVE 'ELIMINA RIGA'(200) TO gs_toolbar-text.
+*  MOVE space TO gs_toolbar-disabled.
+*  APPEND gs_toolbar TO p_e_object->mt_toolbar.
+*
+*  CLEAR gs_toolbar.
+*  MOVE 'INSERISCI' TO gs_toolbar-function.
+*  MOVE icon_insert_row TO gs_toolbar-icon.
+*  MOVE 'Inserisci riga'(200) TO gs_toolbar-quickinfo.
+*  MOVE 'INSERISCI RIGA'(200) TO gs_toolbar-text.
+*  MOVE space TO gs_toolbar-disabled.
+*  APPEND gs_toolbar TO p_e_object->mt_toolbar.
 
 
 ENDFORM.                    " toolbar_init
@@ -174,15 +175,7 @@ FORM change_data USING    er_data_changed TYPE REF TO
 
 
   LOOP AT er_data_changed->mt_good_cells ASSIGNING <fs_line>.
-    READ TABLE <ptab> INTO <pwa> INDEX <fs_line>-row_id.
-    IF sy-subrc = 0.
-      ASSIGN COMPONENT <fs_line>-fieldname OF STRUCTURE <pwa> TO
-<field>.
-      IF sy-subrc EQ 0.
-        <field> = <fs_line>-value.
-        MODIFY <ptab> FROM <pwa> INDEX <fs_line>-row_id.
-      ENDIF.
-    ENDIF.
+
 
   ENDLOOP.
 ENDFORM.
