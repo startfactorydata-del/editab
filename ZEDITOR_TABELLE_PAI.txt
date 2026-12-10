@@ -12,15 +12,26 @@ MODULE user_command_0100 INPUT.
   ENDIF.
 
   CASE ok_code.
-    WHEN 'BACK'.
+    WHEN 'BACK' OR 'CANCEL' OR 'EXIT'.
 
+      IF gr_grid IS BOUND.
+        CALL METHOD gr_grid->free
+          EXCEPTIONS
+            OTHERS = 1.
+        CLEAR gr_grid.
+      ENDIF.
+      IF gr_cont IS BOUND.
+        CALL METHOD gr_cont->free
+          EXCEPTIONS
+            OTHERS = 1.
+        CLEAR gr_cont.
+      ENDIF.
+      CLEAR g_control_alv.
 
       LEAVE TO SCREEN 0.
 
-    WHEN 'CANCEL' OR 'EXIT'.
-      LEAVE TO SCREEN 0.
     WHEN 'SAVE'.
-      Perform Salva.
+      PERFORM salva.
 
 
   ENDCASE.

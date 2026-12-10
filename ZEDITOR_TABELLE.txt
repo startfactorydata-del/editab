@@ -28,7 +28,9 @@ DATA: gs_toolbar TYPE stb_button.
 ** stile per riga.
 DATA: gt_celltab_key TYPE lvc_t_styl,
       ls_styl        TYPE lvc_s_styl.
-
+*** select option variabili
+DATA: gt_where  TYPE rsds_twhere,
+      gs_where  TYPE rsds_where.
 
 DATA: ok_code TYPE sy-ucomm.
 CLASS lcl_control_alv DEFINITION DEFERRED.
@@ -64,7 +66,7 @@ AT SELECTION-SCREEN OUTPUT.
 
   DATA: ls_vrm TYPE vrm_value.
 
-
+  CLEAR gt_vrm.
   LOOP AT gt_tabname INTO DATA(gs_tabname).
     ls_vrm-key = gs_tabname.
     ls_vrm-text = gs_tabname.
@@ -103,7 +105,9 @@ START-OF-SELECTION.
     LOOP AT i_fcat ASSIGNING FIELD-SYMBOL(<fcat>).
       <fcat>-edit = 'X'.
       IF <fcat>-key = 'X'.
-        APPEND <fcat>-fieldname TO gt_key_field." prendo i campi chiave
+        IF <fcat>-datatype <> 'CLNT'." escludo il mandante così non ho problemi nelle letture e nei cofnronti.
+          APPEND <fcat>-fieldname TO gt_key_field." prendo i campi chiave
+        ENDIF.
         CLEAR ls_styl.
         ls_styl-fieldname = <fcat>-fieldname.
         ls_styl-style     = cl_gui_alv_grid=>mc_style_disabled.
@@ -137,9 +141,14 @@ START-OF-SELECTION.
   CREATE DATA pwa LIKE LINE OF <ptab>.
   ASSIGN pwa->* TO <pwa>.
 
+**** selezioni dei campi chiave
+perform campi_selezione_custom.
+READ TABLE gt_where INTO gs_where WITH KEY tablename = gv_table.
+***
   SELECT *
   FROM (gv_table)
-  INTO TABLE <ptab_i>.
+  INTO TABLE <ptab_i>
+    where (gs_where-where_tab).
 
   MOVE-CORRESPONDING <ptab_i> TO <ptab>.
 **   aggiungo lo stile alle celle

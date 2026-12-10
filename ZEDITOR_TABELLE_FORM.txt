@@ -231,6 +231,7 @@ ENDFORM.
 *  <--  p2        text
 *----------------------------------------------------------------------*
 FORM salva .
+  DATA: lv_error TYPE c.
 **  Blocco la tabella prima del salvataggio
   CALL FUNCTION 'ENQUEUE_E_TABLE'
     EXPORTING
@@ -241,43 +242,115 @@ FORM salva .
       system_failure = 2
       OTHERS         = 3.
 
-  DATA: lt_table_new TYPE REF TO data.
-  FIELD-SYMBOLS: <ptab_new> TYPE STANDARD TABLE.
 
-  CREATE DATA lt_table_new  TYPE STANDARD TABLE OF (gv_table).
-  ASSIGN lt_table_new->* TO <ptab_new>.
-  MOVE-CORRESPONDING <ptab> TO <ptab_new>." non mi porto il campo cell tab
+  IF sy-subrc = 0.
+    CLEAR lv_error.
+    DATA: lt_table_new TYPE REF TO data.
+    FIELD-SYMBOLS: <ptab_new> TYPE STANDARD TABLE.
 
-  LOOP AT <ptab_new> ASSIGNING FIELD-SYMBOL(<ls>).
-    READ TABLE <ptab_i> FROM <ls> ASSIGNING FIELD-SYMBOL(<ls_in>).
-    IF sy-subrc = 0.
-      MODIFY (gv_table) FROM <ls>.
-    ELSE.
-      INSERT (gv_table) FROM <ls>.
-**   è salvato quindi la chiave non è più editabile!
-      <ls> = gt_celltab_key.
-    ENDIF.
+    CREATE DATA lt_table_new  TYPE STANDARD TABLE OF (gv_table).
+    ASSIGN lt_table_new->* TO <ptab_new>.
+    MOVE-CORRESPONDING <ptab> TO <ptab_new>." non mi porto il campo cell tab
 
-  ENDLOOP.
+    LOOP AT <ptab_new> ASSIGNING FIELD-SYMBOL(<ls>).
+      READ TABLE <ptab_i> FROM <ls> ASSIGNING FIELD-SYMBOL(<ls_in>).
+      IF sy-subrc = 0.
+        IF <ls_in> <> <ls>.
+          MODIFY (gv_table) FROM <ls>.
+          IF sy-subrc <> 0.
+            lv_error = 'X'.
+          ENDIF.
+        ENDIF.
+      ELSE.
+        INSERT (gv_table) FROM <ls>.
 
-  LOOP AT <ptab_i>  ASSIGNING <ls>.
-    READ TABLE <ptab_new> FROM <ls> TRANSPORTING NO FIELDS.
-    IF sy-subrc <> 0.
-      DELETE (gv_table) FROM <ls>.
-    ENDIF.
-  ENDLOOP.
+      ENDIF.
 
-  COMMIT WORK.
+    ENDLOOP.
+
+    LOOP AT <ptab_i>  ASSIGNING <ls_in>.
+      READ TABLE <ptab_new> FROM <ls_in> TRANSPORTING NO FIELDS.
+      IF sy-subrc <> 0.
+        DELETE (gv_table) FROM <ls_in>.
+        IF sy-subrc <> 0.
+          lv_error = 'X'.
+        ENDIF.
+      ENDIF.
+    ENDLOOP.
+
+    IF lv_error <> 'X'.
+      COMMIT WORK.
 
 ****
 *  scambio le tabelle
-  CLEAR  <ptab_i>.
-  <ptab_i> = <ptab_new>.
-**sblocco la tabella
-  CALL FUNCTION 'DEQUEUE_E_TABLE'
-    EXPORTING
-      mode_rstable = 'E'
-      tabname      = gv_table.
-
 ****  la ptab_i ora deve diventare quella salvata quindi ptab
+      CLEAR  <ptab_i>.
+      <ptab_i> = <ptab_new>.
+      LOOP  AT <ptab_i>  ASSIGNING <ls_in>.
+**   è salvato quindi la chiave non è più editabile!
+        ASSIGN COMPONENT c_celltab OF STRUCTURE <ls_in> TO FIELD-SYMBOL(<field1>).
+        IF sy-subrc = 0.
+          <field1> = gt_celltab_key.
+        ENDIF.
+      ENDLOOP.
+    ELSE.
+      ROLLBACK WORK.
+      MESSAGE 'Errore in scrittura: nessuna modifica salvata' TYPE 'S' DISPLAY LIKE 'E'.
+    ENDIF.
+
+**sblocco la tabella
+    CALL FUNCTION 'DEQUEUE_E_TABLE'
+      EXPORTING
+        mode_rstable = 'E'
+        tabname      = gv_table.
+  ENDIF.
+
+ENDFORM.
+*&---------------------------------------------------------------------*
+*&      Form  CAMPI_SELEZIONE_CUSTOM
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM campi_selezione_custom .
+
+  DATA: ls_field TYPE rsdsfields,
+        lt_field TYPE STANDARD TABLE OF rsdsfields,
+        lv_selid  TYPE rsdynsel-selid.
+
+
+  LOOP AT gt_key_field INTO DATA(ls_key_field).
+    CLEAR ls_field.
+    ls_field-fieldname = ls_key_field.
+    ls_field-tablename = gv_table.
+    APPEND ls_field TO lt_field.
+  ENDLOOP.
+  CALL FUNCTION 'FREE_SELECTIONS_INIT'
+    EXPORTING
+      kind         = 'F'
+    IMPORTING
+      selection_id = lv_selid
+    TABLES
+      fields_tab   = lt_field
+    EXCEPTIONS
+      OTHERS       = 1.
+
+  CALL FUNCTION 'FREE_SELECTIONS_DIALOG'
+    EXPORTING
+      selection_id    = lv_selid
+      title           = 'Selezione sui campi chiave'
+      as_window       = c_x
+      tree_visible    = space
+    IMPORTING
+      where_clauses   = gt_where
+    TABLES
+      fields_tab      = lt_field
+    EXCEPTIONS
+      internal_error  = 1
+      no_action       = 2
+      selid_not_found = 3
+      illegal_status  = 4
+      OTHERS          = 5.
 ENDFORM.
