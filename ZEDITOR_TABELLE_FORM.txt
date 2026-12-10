@@ -125,9 +125,9 @@ ENDFORM.                    " toolbar_init
 *----------------------------------------------------------------------*
 FORM user_button  USING    p_e_ucomm TYPE sy-ucomm.
 
-  DATA: i_row   TYPE LVC_T_ROW,
-        wa_row TYPE	LVC_s_ROW,
-        l_count type i.
+  DATA: i_row   TYPE lvc_t_row,
+        wa_row  TYPE  lvc_s_row,
+        l_count TYPE i.
   CASE p_e_ucomm.
 
     WHEN 'CANCELLA'.
@@ -135,8 +135,8 @@ FORM user_button  USING    p_e_ucomm TYPE sy-ucomm.
       CLEAR wa_row.
 
       CALL METHOD gr_grid->get_selected_rows
-              IMPORTING
-              et_index_rows = i_row.
+        IMPORTING
+          et_index_rows = i_row.
       LOOP AT i_row INTO wa_row.
         DELETE <ptab> INDEX  wa_row-index.
       ENDLOOP.
@@ -147,10 +147,10 @@ FORM user_button  USING    p_e_ucomm TYPE sy-ucomm.
         EXPORTING
           is_stable = lx_is_stable.
     WHEN 'INSERISCI'.
-      clear l_count.
+      CLEAR l_count.
       l_count = lines( <ptab> ).
-      clear <pwa>.
-     append <pwa> to <ptab>.
+      CLEAR <pwa>.
+      APPEND <pwa> TO <ptab>.
 
       CALL METHOD gr_grid->refresh_table_display
         EXPORTING
@@ -174,8 +174,110 @@ FORM change_data USING    er_data_changed TYPE REF TO
       <fs_line> TYPE lvc_s_modi.
 
 
-  LOOP AT er_data_changed->mt_good_cells ASSIGNING <fs_line>.
+*  LOOP AT er_data_changed->mt_good_cells ASSIGNING <fs_line>.
+*
+*
+*  ENDLOOP.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*&      Form  CHANGE_DATA_FINISHED
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->P_E_MODIFIED  text
+*      -->P_ET_GOOD_CELLS  text
+*----------------------------------------------------------------------*
+FORM change_data_finished  USING    p_e_modified
+                                    p_et_good_cells.
 
+** Creo una tabella hashed così è più facile in caso di chiavi duplicate.
+  DATA: ht_ptab  TYPE REF TO data,
+        wa_ptab  TYPE REF TO data,
+        lv_cond  TYPE string,
+        lv_mess  TYPE string,
+        lv_count TYPE string.
+  FIELD-SYMBOLS: <ht> TYPE ANY TABLE,
+                 <wa> TYPE any.
+
+  CREATE DATA ht_ptab TYPE  HASHED TABLE OF (gv_table)
+         WITH UNIQUE KEY (gt_key_field).
+  CREATE DATA wa_ptab TYPE (gv_table).
+  ASSIGN ht_ptab->* TO <ht>.
+  ASSIGN wa_ptab->* TO <wa>.
+**  errore sulla where condition deve essere definita anch'essa dinamicamente
+  lv_cond = 'celltab is not initial'.
+  LOOP AT <ptab>  ASSIGNING FIELD-SYMBOL(<ptabline>) WHERE (lv_cond).
+    MOVE-CORRESPONDING <ptabline> TO <wa>.
+    INSERT <wa> INTO TABLE <ht>.
+  ENDLOOP.
+** ora salvo le righe nuovo per vedere se sono duplicate
+  lv_cond = 'celltab is initial'.
+  LOOP AT <ptab>  ASSIGNING <ptabline> WHERE (lv_cond).
+    lv_count = sy-tabix.
+    MOVE-CORRESPONDING <ptabline> TO <wa>.
+    INSERT <wa> INTO TABLE <ht>.
+    IF sy-subrc <> 0.
+      CONCATENATE 'Chiave duplicata alla riga' lv_count ' cancellare' INTO lv_mess SEPARATED BY space.
+      MESSAGE lv_mess TYPE 'S'.
+    ENDIF.
+  ENDLOOP.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*&      Form  SALVA
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM salva .
+**  Blocco la tabella prima del salvataggio
+  CALL FUNCTION 'ENQUEUE_E_TABLE'
+    EXPORTING
+      mode_rstable   = 'E'
+      tabname        = gv_table
+    EXCEPTIONS
+      foreign_lock   = 1
+      system_failure = 2
+      OTHERS         = 3.
+
+  DATA: lt_table_new TYPE REF TO data.
+  FIELD-SYMBOLS: <ptab_new> TYPE STANDARD TABLE.
+
+  CREATE DATA lt_table_new  TYPE STANDARD TABLE OF (gv_table).
+  ASSIGN lt_table_new->* TO <ptab_new>.
+  MOVE-CORRESPONDING <ptab> TO <ptab_new>." non mi porto il campo cell tab
+
+  LOOP AT <ptab_new> ASSIGNING FIELD-SYMBOL(<ls>).
+    READ TABLE <ptab_i> FROM <ls> ASSIGNING FIELD-SYMBOL(<ls_in>).
+    IF sy-subrc = 0.
+      MODIFY (gv_table) FROM <ls>.
+    ELSE.
+      INSERT (gv_table) FROM <ls>.
+**   è salvato quindi la chiave non è più editabile!
+      <ls> = gt_celltab_key.
+    ENDIF.
 
   ENDLOOP.
+
+  LOOP AT <ptab_i>  ASSIGNING <ls>.
+    READ TABLE <ptab_new> FROM <ls> TRANSPORTING NO FIELDS.
+    IF sy-subrc <> 0.
+      DELETE (gv_table) FROM <ls>.
+    ENDIF.
+  ENDLOOP.
+
+  COMMIT WORK.
+
+****
+*  scambio le tabelle
+  CLEAR  <ptab_i>.
+  <ptab_i> = <ptab_new>.
+**sblocco la tabella
+  CALL FUNCTION 'DEQUEUE_E_TABLE'
+    EXPORTING
+      mode_rstable = 'E'
+      tabname      = gv_table.
+
+****  la ptab_i ora deve diventare quella salvata quindi ptab
 ENDFORM.

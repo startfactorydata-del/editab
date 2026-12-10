@@ -9,24 +9,25 @@
 MODULE print_alv OUTPUT.
 
 
- PERFORM prepare_grid TABLES i_fcat
-                        USING gr_grid
-                              gr_cont
-                              'CONT'
-                              gs_layo
-                              <ptab>
-                              'Fornitori associati alle varianti'.
-if g_control_alv is initial.
-CREATE OBJECT g_control_alv.
+  PERFORM prepare_grid TABLES i_fcat
+                         USING gr_grid
+                               gr_cont
+                               'CONT'
+                               gs_layo
+                               <ptab>
+                               'Fornitori associati alle varianti'.
+  IF g_control_alv IS INITIAL.
+    CREATE OBJECT g_control_alv.
 
     SET HANDLER  g_control_alv->handle_toolbar      FOR gr_grid.
     SET HANDLER  g_control_alv->handle_user_button  FOR gr_grid.
     SET HANDLER  g_control_alv->handle_data_changed FOR gr_grid.
+    SET HANDLER  g_control_alv->handle_data_changed_finished  FOR gr_grid.
 ***triggera meglio il datachange
-CALL METHOD gr_grid->set_toolbar_interactive.
- call method gr_grid->register_edit_event(
- cl_gui_alv_grid=>mc_evt_modified
- ).
+    CALL METHOD gr_grid->set_toolbar_interactive.
+    CALL METHOD gr_grid->register_edit_event(
+      cl_gui_alv_grid=>mc_evt_modified
+      ).
 *    CALL METHOD grid->register_edit_event
 *      EXPORTING
 *        i_event_id = cl_gui_alv_grid=>mc_evt_modified
@@ -34,7 +35,7 @@ CALL METHOD gr_grid->set_toolbar_interactive.
 *         error      = 1
 *         OTHERS     = 2.
 
-endif.
+  ENDIF.
 ENDMODULE.
 *&---------------------------------------------------------------------*
 *&      Module  STATUS_0100  OUTPUT

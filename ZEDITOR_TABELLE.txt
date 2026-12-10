@@ -34,6 +34,11 @@ DATA: ok_code TYPE sy-ucomm.
 CLASS lcl_control_alv DEFINITION DEFERRED.
 DATA: g_control_alv TYPE REF TO lcl_control_alv.
 DATA :  lx_is_stable     TYPE lvc_s_stbl.
+** tabella dei campi chiave
+DATA: gt_key_field TYPE STANDARD TABLE OF fieldname.
+** tabella delle tabelle per il menu
+DATA: gt_tabname TYPE STANDARD TABLE OF tabname,
+      gt_vrm     TYPE vrm_values.
 
 CONSTANTS: c_ricap   TYPE string VALUE 'ZRICAP',
            c_x       TYPE char1 VALUE 'X',
@@ -41,14 +46,42 @@ CONSTANTS: c_ricap   TYPE string VALUE 'ZRICAP',
 lx_is_stable-row = c_x.
 lx_is_stable-col = c_x.
 
+PARAMETERS: p_tab TYPE tabname AS LISTBOX VISIBLE LENGTH 30.
+
 INCLUDE  zeditor_tabelle_class.
 INCLUDE  zeditor_tabelle_form.
 INCLUDE  zeditor_tabelle_pbo.
 INCLUDE  zeditor_tabelle_pai.
 
+INITIALIZATION.
+  SELECT tabname
+    FROM zusertab
+    INTO TABLE gt_tabname
+  WHERE bname = sy-uname.
+
+AT SELECTION-SCREEN OUTPUT.
+
+
+  DATA: ls_vrm TYPE vrm_value.
+
+
+  LOOP AT gt_tabname INTO DATA(gs_tabname).
+    ls_vrm-key = gs_tabname.
+    ls_vrm-text = gs_tabname.
+    APPEND ls_vrm TO gt_vrm.
+  ENDLOOP.
+
+  CALL FUNCTION 'VRM_SET_VALUES'
+    EXPORTING
+      id              = 'P_TAB'
+      values          = gt_vrm
+    EXCEPTIONS
+      id_illegal_name = 1
+      OTHERS          = 2.
+
 START-OF-SELECTION.
 
-  gv_table = c_ricap.
+  gv_table = p_tab.
   CALL FUNCTION 'LVC_FIELDCATALOG_MERGE'
     EXPORTING
 *     I_BUFFER_ACTIVE  =
@@ -64,24 +97,19 @@ START-OF-SELECTION.
 *     OTHERS           = 3
     .
   IF sy-subrc = 0.
-*    CLEAR gt_celltab_key.
-*    LOOP AT i_fcat  ASSIGNING FIELD-SYMBOL(<fcat>).
-*      IF <fcat>-key <> 'X'.
-*        <fcat>-edit = 'X'.
-*      ENDIF.
-*
-*      CLEAR ls_styl.
-*      ls_styl-fieldname = <fcat>-fieldname.
-*      ls_styl-style     = cl_gui_alv_grid=>mc_style_disabled.
-*      INSERT ls_styl INTO TABLE gt_celltab_key.
-*    ENDLOOP.
-  CLEAR gt_celltab_key.
-  LOOP AT i_fcat ASSIGNING FIELD-SYMBOL(<fcat>) WHERE key = 'X'.
-    CLEAR ls_styl.
-    ls_styl-fieldname = <fcat>-fieldname.
-    ls_styl-style     = cl_gui_alv_grid=>mc_style_disabled.
-    INSERT ls_styl INTO TABLE gt_celltab_key.
-  ENDLOOP.
+
+
+    CLEAR gt_celltab_key.
+    LOOP AT i_fcat ASSIGNING FIELD-SYMBOL(<fcat>).
+      <fcat>-edit = 'X'.
+      IF <fcat>-key = 'X'.
+        APPEND <fcat>-fieldname TO gt_key_field." prendo i campi chiave
+        CLEAR ls_styl.
+        ls_styl-fieldname = <fcat>-fieldname.
+        ls_styl-style     = cl_gui_alv_grid=>mc_style_disabled.
+        INSERT ls_styl INTO TABLE gt_celltab_key.
+      ENDIF.
+    ENDLOOP.
   ENDIF.
 
   DATA: lo_struct_tab TYPE REF TO cl_abap_structdescr,
@@ -110,15 +138,15 @@ START-OF-SELECTION.
   ASSIGN pwa->* TO <pwa>.
 
   SELECT *
-    FROM (gv_table)
-    INTO TABLE <ptab_i>.
+  FROM (gv_table)
+  INTO TABLE <ptab_i>.
 
   MOVE-CORRESPONDING <ptab_i> TO <ptab>.
 **   aggiungo lo stile alle celle
-  LOOP AT <ptab> ASSIGNING <pwa>.
-    ASSIGN COMPONENT c_celltab OF STRUCTURE <pwa> TO <field>.
+  LOOP AT <ptab> ASSIGNING FIELD-SYMBOL(<pwa1>).
+    ASSIGN COMPONENT c_celltab OF STRUCTURE <pwa1> TO FIELD-SYMBOL(<field1>).
     IF sy-subrc = 0.
-      <field> = gt_celltab_key.
+      <field1> = gt_celltab_key.
     ENDIF.
   ENDLOOP.
 

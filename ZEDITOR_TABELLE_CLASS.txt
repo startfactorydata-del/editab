@@ -23,6 +23,8 @@ CLASS lcl_control_alv DEFINITION.
     METHODS: handle_data_changed FOR EVENT data_changed
       OF cl_gui_alv_grid IMPORTING er_data_changed.
 
+    METHODS: handle_data_changed_finished FOR EVENT data_changed_finished
+      OF cl_gui_alv_grid IMPORTING E_MODIFIED et_good_cells.
 
 ENDCLASS. "lcl_control_alv DEFINITION
 
@@ -48,6 +50,12 @@ CLASS lcl_control_alv IMPLEMENTATION.
   METHOD: handle_data_changed.
 
     PERFORM change_data USING er_data_changed.
+
+  ENDMETHOD.
+
+    METHOD: handle_data_changed_finished.
+
+    PERFORM change_data_finished USING E_MODIFIED et_good_cells.
 
   ENDMETHOD.
 

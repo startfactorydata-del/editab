@@ -20,7 +20,7 @@ MODULE user_command_0100 INPUT.
     WHEN 'CANCEL' OR 'EXIT'.
       LEAVE TO SCREEN 0.
     WHEN 'SAVE'.
-*      Perform Salva.
+      Perform Salva.
 
 
   ENDCASE.
